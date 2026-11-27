@@ -1,0 +1,2257 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>3D Wizard's Chess — Gothic Cathedral</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Chess.js 0.10.3 for complete legal rule validation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <!-- Tone.js for synthesized cathedral acoustics and stone shatter SFX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- PeerJS for WebRTC Online Multiplayer Room Code Duel -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <style>
+        :root {
+            --md-surface: rgba(18, 16, 24, 0.78);
+            --md-surface-elevated: rgba(30, 26, 40, 0.88);
+            --md-border: rgba(255, 255, 255, 0.12);
+            --md-gold: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            background-color: #09080d;
+            font-family: 'Inter', sans-serif;
+            color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-cinzel {
+            font-family: 'Cinzel', serif;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+            outline: none;
+        }
+
+        .md-surface {
+            background: var(--md-surface);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--md-border);
+            box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.6), 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+        }
+
+        .md-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #e5e7eb;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            touch-action: manipulation;
+        }
+
+        @media (min-width: 640px) {
+            .md-btn {
+                gap: 0.45rem;
+                padding: 0.55rem 1rem;
+                font-size: 0.8125rem;
+            }
+        }
+
+        .md-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(245, 158, 11, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .md-btn:active {
+            transform: translateY(0px) scale(0.97);
+        }
+
+        .md-btn-active {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: rgba(245, 158, 11, 0.65);
+            color: #fde68a;
+        }
+
+        .md-icon-btn {
+            padding: 0.55rem;
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar {
+            height: 4px;
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- Top Single-Level Status Pill -->
+    <header class="fixed top-2.5 sm:top-4 left-1/2 -translate-x-1/2 z-10 w-[96vw] max-w-4xl pointer-events-none flex flex-col items-center gap-1.5 sm:gap-2">
+        <div class="md-surface rounded-full px-3 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 sm:gap-3 w-full pointer-events-auto">
+            <!-- Brand & Title -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <span class="material-symbols-rounded text-amber-400 text-lg sm:text-xl shrink-0">castle</span>
+                <div class="leading-tight truncate">
+                    <h1 class="font-cinzel text-[11px] sm:text-sm font-bold tracking-wider text-white uppercase truncate">Wizard's Chess</h1>
+                    <p class="text-[10px] text-stone-400 hidden sm:block">Gothic Cathedral Sanctuary</p>
+                </div>
+            </div>
+
+            <!-- Active Turn & Check Status -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 bg-black/35 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full border border-white/10 shrink-0">
+                <span id="turn-swatch" class="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-stone-100 border border-amber-400 shadow-sm transition-colors duration-300"></span>
+                <span id="turn-text" class="text-[11px] sm:text-sm font-semibold tracking-wide text-amber-100">Marble's Turn</span>
+                <div id="online-status-pill" class="hidden items-center gap-1.5 pl-1.5 sm:pl-2 border-l border-white/15 text-[11px] sm:text-xs" title="Live Peer Connection Status">
+                    <span id="online-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] transition-colors duration-300"></span>
+                    <span id="online-conn-label" class="text-[10px] sm:text-[11px] font-semibold text-emerald-300">Connected</span>
+                    <span id="online-room-badge" class="font-mono font-bold text-amber-300 tracking-wider hidden sm:inline">----</span>
+                    <span id="online-role-badge" class="text-[11px] text-stone-300 hidden md:inline">(Marble)</span>
+                </div>
+                <span id="check-badge" class="hidden px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-red-500/30 border border-red-400 text-red-200 rounded-full animate-pulse">
+                    CHECK
+                </span>
+            </div>
+
+            <!-- Captured Pieces Counters -->
+            <div class="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-medium shrink-0">
+                <div class="flex items-center gap-1" title="Obsidian Pieces Shattered">
+                    <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-stone-200 inline-block"></span>
+                    <span id="captured-by-white" class="text-stone-200 font-mono">0</span>
+                </div>
+                <div class="h-3 w-[1px] bg-white/15"></div>
+                <div class="flex items-center gap-1" title="Marble Pieces Shattered">
+                    <span class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-purple-900 border border-purple-400 inline-block"></span>
+                    <span id="captured-by-black" class="text-purple-200 font-mono">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Battle Callout Toast -->
+        <div id="battle-toast" class="md-surface rounded-full px-3.5 py-1 text-[11px] sm:text-xs font-medium text-amber-200 border border-amber-400/40 opacity-0 transition-opacity duration-300 pointer-events-none text-center max-w-[90vw] truncate">
+            Select a piece to command
+        </div>
+    </header>
+
+    <!-- Bottom Single-Level Material Navigation Bar -->
+    <nav class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-10 w-auto max-w-[96vw] pointer-events-auto">
+        <div class="md-surface rounded-full p-1 sm:p-1.5 px-2 sm:px-2.5 flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+            <!-- Mode Toggle (vs Wizard AI / 2P Pass & Play) -->
+            <button id="btn-mode" class="md-btn md-btn-active" title="Switch Local Game Mode">
+                <span class="material-symbols-rounded text-base sm:text-lg" id="mode-icon">smart_toy</span>
+                <span id="mode-label" class="text-[11px] sm:text-xs">vs AI</span>
+            </button>
+
+            <!-- AI Difficulty Selector (Easy / Medium / Hard) -->
+            <div id="ai-difficulty-wrapper" class="flex items-center bg-black/40 border border-amber-500/30 rounded-full p-0.5 shrink-0" title="اختر مستوى صعوبة الذكاء الاصطناعي">
+                <span class="material-symbols-rounded text-amber-400 text-sm pl-1.5 pr-1 hidden sm:inline">psychology</span>
+                <select id="select-ai-difficulty" aria-label="AI Difficulty"
+                    class="bg-transparent text-[11px] sm:text-xs font-semibold text-amber-200 pr-2 pl-1.5 py-1 rounded-full focus:outline-none cursor-pointer">
+                    <option value="easy" class="bg-stone-900 text-emerald-300">سهل (Easy)</option>
+                    <option value="medium" selected class="bg-stone-900 text-amber-300">متوسط (Medium)</option>
+                    <option value="hard" class="bg-stone-900 text-rose-300">صعب (Hard)</option>
+                </select>
+            </div>
+
+            <!-- Online Multiplayer Lobby Button -->
+            <button id="btn-online" class="md-btn" title="Play Online with a Friend">
+                <span id="nav-online-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="material-symbols-rounded text-base sm:text-lg text-sky-300">public</span>
+                <span id="online-btn-label" class="text-[11px] sm:text-xs">Online</span>
+            </button>
+
+            <!-- Camera Preset Cycling -->
+            <button id="btn-camera" class="md-btn" title="Cycle Cathedral Camera Angle">
+                <span class="material-symbols-rounded text-base sm:text-lg">videocam</span>
+                <span id="camera-label" class="hidden md:inline">Sanctuary View</span>
+            </button>
+
+            <!-- Oracle Hint -->
+            <button id="btn-hint" class="md-btn" title="Summon Oracle Move Suggestion">
+                <span class="material-symbols-rounded text-base sm:text-lg text-amber-300">auto_awesome</span>
+                <span class="hidden md:inline">Oracle Hint</span>
+            </button>
+
+            <!-- Undo Last Move -->
+            <button id="btn-undo" class="md-btn" title="Undo Move">
+                <span class="material-symbols-rounded text-base sm:text-lg">undo</span>
+                <span class="hidden lg:inline">Undo</span>
+            </button>
+
+            <!-- Sound Effects Toggle -->
+            <button id="btn-sound" class="md-btn md-icon-btn" title="Toggle Cathedral Acoustics">
+                <span class="material-symbols-rounded text-base sm:text-lg" id="sound-icon">volume_up</span>
+            </button>
+
+            <!-- New Game / Reset -->
+            <button id="btn-reset" class="md-btn text-amber-300 border-amber-500/30" title="Reset Board">
+                <span class="material-symbols-rounded text-base sm:text-lg">restart_alt</span>
+                <span class="hidden sm:inline">New Match</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Modals and Cards -->
+    <div id="modal-backdrop" class="fixed inset-0 z-20 bg-black/65 backdrop-blur-sm hidden items-center justify-center p-4">
+        <!-- Pawn Promotion Card -->
+        <div id="promotion-card" class="md-surface rounded-3xl p-6 max-w-sm w-full text-center hidden border border-amber-400/40">
+            <h3 class="font-cinzel text-lg font-bold text-amber-300 mb-1">Ascension of the Pawn</h3>
+            <p class="text-xs text-stone-300 mb-4">Choose the noble form your pawn shall take:</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button data-promo="q" class="promo-choice md-btn justify-center py-3 text-sm">
+                    <span class="material-symbols-rounded text-amber-300">crown</span> Queen
+                </button>
+                <button data-promo="r" class="promo-choice md-btn justify-center py-3 text-sm">
+                    <span class="material-symbols-rounded text-stone-300">fort</span> Rook
+                </button>
+                <button data-promo="b" class="promo-choice md-btn justify-center py-3 text-sm">
+                    <span class="material-symbols-rounded text-purple-300">church</span> Bishop
+                </button>
+                <button data-promo="n" class="promo-choice md-btn justify-center py-3 text-sm">
+                    <span class="material-symbols-rounded text-emerald-300">bedroom_baby</span> Knight
+                </button>
+            </div>
+        </div>
+
+        <!-- Victory / Checkmate Card -->
+        <div id="gameover-card" class="md-surface rounded-3xl p-6 max-w-sm w-full text-center hidden border border-amber-400/40">
+            <div class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center mx-auto mb-3">
+                <span class="material-symbols-rounded text-2xl text-amber-300">emoji_events</span>
+            </div>
+            <h3 id="gameover-title" class="font-cinzel text-xl font-bold text-white mb-1">Checkmate</h3>
+            <p id="gameover-subtitle" class="text-sm text-stone-300 mb-5">Polished Marble triumphs in the Cathedral.</p>
+            <button id="btn-modal-restart" class="md-btn md-btn-active w-full py-2.5 text-sm font-semibold justify-center">
+                <span class="material-symbols-rounded text-lg">restart_alt</span>
+                <span>Summon New Board</span>
+            </button>
+        </div>
+
+        <!-- New Match & AI Difficulty Setup Card -->
+        <div id="newmatch-card" class="md-surface rounded-3xl p-6 max-w-sm w-full text-center hidden border border-amber-400/40">
+            <div class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center mx-auto mb-3">
+                <span class="material-symbols-rounded text-2xl text-amber-300">swords</span>
+            </div>
+            <h3 class="font-cinzel text-lg font-bold text-white mb-1">مباراة شطرنج جديدة</h3>
+            <p class="text-xs text-stone-300 mb-4">اختر مستوى صعوبة الذكاء الاصطناعي قبل بدء المواجهة:</p>
+
+            <div class="grid grid-cols-3 gap-2 mb-5">
+                <button type="button" data-diff="easy" class="diff-preset-btn md-btn flex-col py-2.5 px-2 text-xs">
+                    <span class="font-bold text-emerald-300">سهل</span>
+                    <span class="text-[10px] text-stone-400">Easy</span>
+                </button>
+                <button type="button" data-diff="medium" class="diff-preset-btn md-btn md-btn-active flex-col py-2.5 px-2 text-xs">
+                    <span class="font-bold text-amber-300">متوسط</span>
+                    <span class="text-[10px] text-stone-300">Medium</span>
+                </button>
+                <button type="button" data-diff="hard" class="diff-preset-btn md-btn flex-col py-2.5 px-2 text-xs">
+                    <span class="font-bold text-rose-300">صعب</span>
+                    <span class="text-[10px] text-stone-400">Hard</span>
+                </button>
+            </div>
+
+            <div class="flex gap-2">
+                <button id="btn-cancel-newmatch" class="md-btn flex-1 py-2.5 text-xs justify-center">إلغاء</button>
+                <button id="btn-confirm-newmatch" class="md-btn md-btn-active flex-1 py-2.5 text-xs font-bold justify-center">
+                    <span class="material-symbols-rounded text-base">play_arrow</span>
+                    <span>ابدأ اللعب</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Online Multiplayer Sanctuary Modal -->
+        <div id="online-card" class="md-surface rounded-3xl p-6 max-w-md w-full hidden border border-sky-400/35 text-left">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-rounded text-sky-300 text-xl">hub</span>
+                    <h3 class="font-cinzel text-lg font-bold text-white">Cathedral Online Nexus</h3>
+                </div>
+                <button id="btn-close-online" class="md-btn md-icon-btn w-8 h-8">
+                    <span class="material-symbols-rounded text-base">close</span>
+                </button>
+            </div>
+
+            <p class="text-xs text-stone-300 mb-4 leading-relaxed">
+                Conjure a private Sanctuary Room and share the 6-rune code with your friend, or enter their code to join across the realm.
+            </p>
+
+            <!-- Active Room Box -->
+            <div id="online-active-box" class="hidden mb-4 p-3.5 rounded-2xl bg-sky-950/40 border border-sky-400/30">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] uppercase tracking-wider text-sky-300 font-semibold">Sanctuary Room Code</span>
+                    <span id="online-connection-state" class="text-[11px] text-emerald-300 font-medium">Connected</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <span id="online-code-display" class="font-mono text-2xl font-extrabold tracking-widest text-amber-300">------</span>
+                    <button id="btn-copy-code" class="md-btn text-xs py-1.5 px-3">
+                        <span class="material-symbols-rounded text-sm">content_copy</span>
+                        <span id="copy-code-text">Copy Code</span>
+                    </button>
+                </div>
+                <div id="online-players-info" class="mt-2.5 pt-2.5 border-t border-white/10 text-xs text-stone-300 flex items-center justify-between">
+                    <span>Your House: <strong id="online-my-house" class="text-white">Marble (White)</strong></span>
+                    <span id="online-opponent-status" class="text-amber-200">Awaiting opponent...</span>
+                </div>
+            </div>
+
+            <!-- Create / Join Controls -->
+            <div id="online-setup-controls" class="space-y-3">
+                <button id="btn-create-room" class="md-btn md-btn-active w-full py-2.5 text-sm font-semibold justify-center">
+                    <span class="material-symbols-rounded text-lg">add_circle</span>
+                    <span>Host New Match (Play as Marble)</span>
+                </button>
+
+                <div class="flex items-center gap-2 my-1">
+                    <div class="h-[1px] flex-1 bg-white/10"></div>
+                    <span class="text-[10px] uppercase tracking-widest text-stone-400">OR JOIN FRIEND</span>
+                    <div class="h-[1px] flex-1 bg-white/10"></div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <input id="input-room-code" type="text" maxlength="6" placeholder="ENTER 6-RUNE CODE"
+                        class="w-full bg-black/40 border border-white/15 rounded-full px-4 py-2 text-sm font-mono uppercase tracking-widest text-center text-white placeholder-stone-500 focus:outline-none focus:border-amber-400" />
+                    <button id="btn-join-room" class="md-btn py-2 px-4 text-sm font-semibold text-sky-200 border-sky-400/40 bg-sky-500/20">
+                        <span>Join</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Leave Room Button -->
+            <button id="btn-leave-room" class="hidden md-btn w-full mt-3 py-2 text-xs text-rose-300 border-rose-400/30 bg-rose-500/10 justify-center">
+                <span class="material-symbols-rounded text-sm">logout</span>
+                <span>Sever Sanctuary Link</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class SoundEngine {
+            constructor() {
+                this.enabled = true;
+                this.initialized = false;
+                this.lastTriggerTimes = { move: 0, shatter: 0, chime: 0 };
+            }
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+                    const reverb = new Tone.Reverb({ decay: 3.5, wet: 0.45 }).toDestination();
+
+                    this.moveSynth = new Tone.MembraneSynth({
+                        pitchDecay: 0.04,
+                        octaves: 3,
+                        envelope: { attack: 0.005, decay: 0.22, sustain: 0 }
+                    }).connect(reverb);
+                    this.moveSynth.volume.value = -8;
+
+                    this.shatterNoise = new Tone.NoiseSynth({
+                        noise: { type: 'brown' },
+                        envelope: { attack: 0.005, decay: 0.45, sustain: 0 }
+                    }).connect(reverb);
+                    this.shatterNoise.volume.value = -6;
+
+                    this.chimeSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.02, decay: 0.8, sustain: 0.1, release: 1.2 }
+                    }).connect(reverb);
+                    this.chimeSynth.volume.value = -12;
+
+                    this.initialized = true;
+                } catch (e) {
+                    console.warn('Audio init skipped:', e);
+                }
+            }
+
+            getSafeTime(channel, offset = 0) {
+                const now = Tone.now() + offset;
+                const minNext = (this.lastTriggerTimes[channel] || 0) + 0.03;
+                const safe = Math.max(now, minNext);
+                this.lastTriggerTimes[channel] = safe;
+                return safe;
+            }
+
+            playSelect() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.chimeSynth.triggerAttackRelease(['E5'], '16n', this.getSafeTime('chime'));
+                } catch (e) {}
+            }
+
+            playMove() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.moveSynth.triggerAttackRelease('C2', '8n', this.getSafeTime('move'));
+                } catch (e) {}
+            }
+
+            playAttackStrike() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.moveSynth.triggerAttackRelease('G1', '8n', this.getSafeTime('move'));
+                    this.chimeSynth.triggerAttackRelease(['C3', 'G3'], '8n', this.getSafeTime('chime', 0.02));
+                } catch (e) {}
+            }
+
+            playShatter() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.shatterNoise.triggerAttackRelease('4n', this.getSafeTime('shatter'));
+                    this.moveSynth.triggerAttackRelease('D1', '4n', this.getSafeTime('move', 0.04));
+                } catch (e) {}
+            }
+
+            playCheck() {
+                if (!this.enabled || !this.initialized) return;
+                try {
+                    this.chimeSynth.triggerAttackRelease(['A4', 'E5', 'A5'], '4n', this.getSafeTime('chime'));
+                } catch (e) {}
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        function createStoneTexture(baseHex, veinHex, secondaryHex) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 256, 256);
+
+            for (let i = 0; i < 18; i++) {
+                ctx.beginPath();
+                ctx.strokeStyle = i % 2 === 0 ? veinHex : secondaryHex;
+                ctx.lineWidth = 0.6 + Math.random() * 1.8;
+                ctx.globalAlpha = 0.28 + Math.random() * 0.25;
+                let x = Math.random() * 256;
+                let y = Math.random() * 256;
+                ctx.moveTo(x, y);
+                for (let step = 0; step < 8; step++) {
+                    x += (Math.random() - 0.5) * 65;
+                    y += (Math.random() - 0.5) * 65;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x09080d);
+        scene.fog = new THREE.FogExp2(0x09080d, 0.022);
+
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        const marbleTex = createStoneTexture('#fffdf7', '#e7dec8', '#d4af37');
+        const obsidianTex = createStoneTexture('#1e2230', '#4f46e5', '#0f172a');
+
+        const whiteBoardSquareMat = new THREE.MeshStandardMaterial({
+            color: 0xd8d4c8,
+            roughness: 0.45,
+            metalness: 0.05
+        });
+
+        const blackBoardSquareMat = new THREE.MeshStandardMaterial({
+            color: 0x333846,
+            roughness: 0.5,
+            metalness: 0.12
+        });
+
+        const marblePieceMat = new THREE.MeshStandardMaterial({
+            color: 0xfffaf0,
+            map: marbleTex,
+            emissive: 0x2b2416,
+            emissiveIntensity: 0.18,
+            roughness: 0.18,
+            metalness: 0.08
+        });
+
+        const obsidianPieceMat = new THREE.MeshStandardMaterial({
+            color: 0x161924,
+            map: obsidianTex,
+            emissive: 0x1e1b4b,
+            emissiveIntensity: 0.32,
+            roughness: 0.2,
+            metalness: 0.42
+        });
+
+        const goldAccentMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0x78350f,
+            emissiveIntensity: 0.22,
+            roughness: 0.22,
+            metalness: 0.88
+        });
+
+        const amethystAccentMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.55,
+            roughness: 0.2,
+            metalness: 0.78
+        });
+
+        const ambientLight = new THREE.AmbientLight(0xcbd5e1, 0.88);
+        scene.add(ambientLight);
+
+        const moonLight = new THREE.DirectionalLight(0xe0e7ff, 0.95);
+        moonLight.position.set(12, 24, 14);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 2048;
+        moonLight.shadow.mapSize.height = 2048;
+        moonLight.shadow.camera.near = 2;
+        moonLight.shadow.camera.far = 55;
+        const d = 10;
+        moonLight.shadow.camera.left = -d;
+        moonLight.shadow.camera.right = d;
+        moonLight.shadow.camera.top = d;
+        moonLight.shadow.camera.bottom = -d;
+        scene.add(moonLight);
+
+        const torchLights = [];
+        const torchPositions = [
+            [-6.4, 2.5, -6.4],
+            [6.4, 2.5, -6.4],
+            [-6.4, 2.5, 6.4],
+            [6.4, 2.5, 6.4]
+        ];
+
+        function buildGothicCathedral() {
+            const cathedralGroup = new THREE.Group();
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e1b26, roughness: 0.85, metalness: 0.1 });
+            const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x121018, roughness: 0.9, metalness: 0.1 });
+
+            const floorMesh = new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 0.5, 32), darkStoneMat);
+            floorMesh.position.y = -0.85;
+            floorMesh.receiveShadow = true;
+            cathedralGroup.add(floorMesh);
+
+            const daisMesh = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.9, 0.55, 8), stoneMat);
+            daisMesh.position.y = -0.38;
+            daisMesh.rotation.y = Math.PI / 8;
+            daisMesh.receiveShadow = true;
+            cathedralGroup.add(daisMesh);
+
+            torchPositions.forEach(([tx, ty, tz]) => {
+                const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.4, 8), stoneMat);
+                pedestal.position.set(tx, 0.6, tz);
+                pedestal.castShadow = true;
+                cathedralGroup.add(pedestal);
+
+                const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.25, 0.35, 10), goldAccentMat);
+                bowl.position.set(tx, 1.9, tz);
+                cathedralGroup.add(bowl);
+
+                const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 8), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+                flame.position.set(tx, 2.3, tz);
+                cathedralGroup.add(flame);
+
+                const pLight = new THREE.PointLight(0xf59e0b, 1.35, 18, 2);
+                pLight.position.set(tx, ty, tz);
+                cathedralGroup.add(pLight);
+                torchLights.push({ light: pLight, flame, basePhase: Math.random() * Math.PI * 2 });
+            });
+
+            const pillarCoords = [
+                [-14, -14], [14, -14],
+                [-14, -5],  [14, -5],
+                [-14, 5],   [14, 5],
+                [-14, 14],  [14, 14]
+            ];
+
+            pillarCoords.forEach(([px, pz]) => {
+                const colGroup = new THREE.Group();
+                const core = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 22, 12), stoneMat);
+                core.position.y = 10.5;
+                colGroup.add(core);
+
+                const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.2, 2.3), darkStoneMat);
+                plinth.position.y = 0;
+                colGroup.add(plinth);
+
+                colGroup.position.set(px, 0, pz);
+                cathedralGroup.add(colGroup);
+            });
+
+            const roseGroup = new THREE.Group();
+            roseGroup.add(new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.35, 12, 32), stoneMat));
+            const stainedGlassColors = [0x3b82f6, 0xa855f7, 0xf59e0b, 0xef4444, 0x10b981];
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const petal = new THREE.Mesh(
+                    new THREE.CircleGeometry(1.05, 12),
+                    new THREE.MeshBasicMaterial({ color: stainedGlassColors[i % stainedGlassColors.length], side: THREE.DoubleSide })
+                );
+                petal.position.set(Math.cos(angle) * 2.6, Math.sin(angle) * 2.6, -0.05);
+                roseGroup.add(petal);
+            }
+            roseGroup.position.set(0, 12.5, -24);
+            cathedralGroup.add(roseGroup);
+
+            scene.add(cathedralGroup);
+        }
+
+        buildGothicCathedral();
+
+        const SQUARE_SIZE = 1.25;
+        const BOARD_OFFSET = (8 * SQUARE_SIZE) / 2 - SQUARE_SIZE / 2;
+        const boardGroup = new THREE.Group();
+        scene.add(boardGroup);
+
+        const squareMeshes = [];
+        const squareMap = {};
+        const highlightMeshes = [];
+
+        function squareToWorld(algebraic) {
+            const file = algebraic.charCodeAt(0) - 97;
+            const rank = parseInt(algebraic[1], 10) - 1;
+            const x = file * SQUARE_SIZE - BOARD_OFFSET;
+            const z = (7 - rank) * SQUARE_SIZE - BOARD_OFFSET;
+            return new THREE.Vector3(x, 0.1, z);
+        }
+
+        function buildChessboard() {
+            const frameMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(11.4, 0.32, 11.4),
+                new THREE.MeshStandardMaterial({ color: 0x1b1922, roughness: 0.7, metalness: 0.2 })
+            );
+            frameMesh.position.y = -0.18;
+            frameMesh.receiveShadow = true;
+            boardGroup.add(frameMesh);
+
+            const trimMesh = new THREE.Mesh(new THREE.BoxGeometry(10.35, 0.28, 10.35), goldAccentMat);
+            trimMesh.position.y = -0.14;
+            trimMesh.receiveShadow = true;
+            boardGroup.add(trimMesh);
+
+            const groutMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(10.06, 0.14, 10.06),
+                new THREE.MeshStandardMaterial({ color: 0x09090d, roughness: 0.9 })
+            );
+            groutMesh.position.y = -0.02;
+            boardGroup.add(groutMesh);
+
+            const tileGeo = new THREE.BoxGeometry(SQUARE_SIZE * 0.965, 0.16, SQUARE_SIZE * 0.965);
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+            for (let r = 0; r < 8; r++) {
+                for (let f = 0; f < 8; f++) {
+                    const algebraic = `${files[f]}${r + 1}`;
+                    const isLightSquare = (f + r) % 2 === 1;
+                    const mat = isLightSquare ? whiteBoardSquareMat.clone() : blackBoardSquareMat.clone();
+
+                    const tile = new THREE.Mesh(tileGeo, mat);
+                    const pos = squareToWorld(algebraic);
+                    tile.position.set(pos.x, 0.02, pos.z);
+                    tile.receiveShadow = true;
+                    tile.userData = { algebraic, isLightSquare };
+
+                    boardGroup.add(tile);
+                    squareMeshes.push(tile);
+                    squareMap[algebraic] = tile;
+                }
+            }
+        }
+
+        buildChessboard();
+
+        function createChessPieceMesh(type, color) {
+            const group = new THREE.Group();
+            const isWhite = color === 'w';
+            const mainMat = isWhite ? marblePieceMat : obsidianPieceMat;
+            const trimMat = isWhite ? goldAccentMat : amethystAccentMat;
+
+            const baseLower = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.51, 0.16, 24), mainMat);
+            baseLower.position.y = 0.08;
+            baseLower.castShadow = true;
+            baseLower.receiveShadow = true;
+            group.add(baseLower);
+
+            const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.042, 12, 28), trimMat);
+            baseRing.rotation.x = Math.PI / 2;
+            baseRing.position.y = 0.17;
+            group.add(baseRing);
+
+            const baseUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.18, 22), mainMat);
+            baseUpper.position.y = 0.25;
+            baseUpper.castShadow = true;
+            group.add(baseUpper);
+
+            if (type === 'p') {
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.33, 0.62, 20), mainMat);
+                body.position.y = 0.62;
+                body.castShadow = true;
+                group.add(body);
+
+                const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.038, 10, 24), trimMat);
+                collar.rotation.x = Math.PI / 2;
+                collar.position.y = 0.94;
+                group.add(collar);
+
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 22, 22), mainMat);
+                head.position.y = 1.20;
+                head.castShadow = true;
+                group.add(head);
+            } else if (type === 'r') {
+                const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.38, 1.05, 16), mainMat);
+                tower.position.y = 0.84;
+                tower.castShadow = true;
+                group.add(tower);
+
+                const belt = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 10, 24), trimMat);
+                belt.rotation.x = Math.PI / 2;
+                belt.position.y = 0.95;
+                group.add(belt);
+
+                const crownRim = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.34, 0.24, 16), trimMat);
+                crownRim.position.y = 1.44;
+                crownRim.castShadow = true;
+                group.add(crownRim);
+
+                const crownCap = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.12, 16), mainMat);
+                crownCap.position.y = 1.56;
+                group.add(crownCap);
+
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2;
+                    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.14), mainMat);
+                    merlon.position.set(Math.cos(angle) * 0.29, 1.70, Math.sin(angle) * 0.29);
+                    merlon.rotation.y = -angle;
+                    merlon.castShadow = true;
+                    group.add(merlon);
+                }
+            } else if (type === 'n') {
+                const forwardDir = isWhite ? -1 : 1;
+
+                const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.37, 0.65, 18), mainMat);
+                chest.position.y = 0.64;
+                chest.castShadow = true;
+                group.add(chest);
+
+                const neck = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.72, 0.42), mainMat);
+                neck.position.set(0, 1.15, 0.04 * forwardDir);
+                neck.rotation.x = 0.28 * forwardDir;
+                neck.castShadow = true;
+                group.add(neck);
+
+                const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.38), mainMat);
+                cranium.position.set(0, 1.52, 0.12 * forwardDir);
+                cranium.castShadow = true;
+                group.add(cranium);
+
+                const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.44), mainMat);
+                snout.position.set(0, 1.42, 0.36 * forwardDir);
+                snout.rotation.x = -0.32 * forwardDir;
+                snout.castShadow = true;
+                group.add(snout);
+
+                [-0.09, 0.09].forEach(ex => {
+                    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 8), trimMat);
+                    ear.position.set(ex, 1.76, 0.06 * forwardDir);
+                    ear.rotation.x = 0.18 * forwardDir;
+                    group.add(ear);
+                });
+
+                const mane = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.72, 0.16), trimMat);
+                mane.position.set(0, 1.24, -0.18 * forwardDir);
+                mane.rotation.x = 0.24 * forwardDir;
+                group.add(mane);
+            } else if (type === 'b') {
+                const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.36, 1.12, 20), mainMat);
+                robe.position.y = 0.88;
+                robe.castShadow = true;
+                group.add(robe);
+
+                const sash = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 10, 24), trimMat);
+                sash.rotation.x = Math.PI / 2;
+                sash.position.y = 1.44;
+                group.add(sash);
+
+                const mitre = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.62, 20), mainMat);
+                mitre.position.y = 1.76;
+                mitre.castShadow = true;
+                group.add(mitre);
+
+                const mitreBand = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 8, 20), trimMat);
+                mitreBand.position.set(0, 1.74, 0);
+                mitreBand.rotation.set(Math.PI / 3, 0.3, 0);
+                group.add(mitreBand);
+
+                const orb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 14), trimMat);
+                orb.position.y = 2.12;
+                group.add(orb);
+            } else if (type === 'q') {
+                const gown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.39, 1.38, 24), mainMat);
+                gown.position.y = 1.00;
+                gown.castShadow = true;
+                group.add(gown);
+
+                const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 10, 26), trimMat);
+                collar.rotation.x = Math.PI / 2;
+                collar.position.y = 1.68;
+                group.add(collar);
+
+                const coronetBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.22, 20), mainMat);
+                coronetBase.position.y = 1.80;
+                group.add(coronetBase);
+
+                const dome = new THREE.Mesh(new THREE.SphereGeometry(0.23, 18, 18), mainMat);
+                dome.position.y = 1.88;
+                group.add(dome);
+
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2;
+                    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.28, 8), trimMat);
+                    spike.position.set(Math.cos(angle) * 0.25, 2.02, Math.sin(angle) * 0.25);
+                    spike.rotation.z = -Math.cos(angle) * 0.22;
+                    spike.rotation.x = Math.sin(angle) * 0.22;
+                    group.add(spike);
+                }
+
+                const crownPearl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), trimMat);
+                crownPearl.position.y = 2.16;
+                group.add(crownPearl);
+            } else if (type === 'k') {
+                const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.41, 1.54, 24), mainMat);
+                mantle.position.y = 1.08;
+                mantle.castShadow = true;
+                group.add(mantle);
+
+                const royalCollar = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.048, 10, 26), trimMat);
+                royalCollar.rotation.x = Math.PI / 2;
+                royalCollar.position.y = 1.84;
+                group.add(royalCollar);
+
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.27, 0.30, 20), trimMat);
+                crown.position.y = 2.00;
+                crown.castShadow = true;
+                group.add(crown);
+
+                const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.25, 18, 18), mainMat);
+                crownCap.position.y = 2.12;
+                group.add(crownCap);
+
+                const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.44, 0.10), trimMat);
+                crossV.position.y = 2.48;
+                crossV.castShadow = true;
+                group.add(crossV);
+
+                const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.10), trimMat);
+                crossH.position.y = 2.52;
+                crossH.castShadow = true;
+                group.add(crossH);
+            }
+
+            group.userData = { type, color, phase: Math.random() * Math.PI * 2, baseY: 0.1 };
+            return group;
+        }
+
+        const chess = new Chess();
+        const pieceMeshes = {};
+        const activeShards = [];
+        const activeShockwaves = [];
+        let activeMoveAnim = null;
+
+        let selectedSquare = null;
+        let legalMovesForSelected = [];
+        let pendingPromotionMove = null;
+        let gameMode = 'ai';
+        let aiDifficulty = 'medium';
+        let isAnimating = false;
+
+        let peer = null;
+        let conn = null;
+        let onlineRole = null;
+        let currentRoomCode = null;
+        let isIntentionalDisconnect = false;
+        let reconnectTimer = null;
+        let heartbeatInterval = null;
+        let lastPongTimestamp = 0;
+        let lastProcessedMoveSeq = 0;
+        let localMoveSeq = 0;
+
+        const modalBackdropEl = document.getElementById('modal-backdrop');
+
+        const PEER_ICE_CONFIG = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' },
+                { urls: 'stun:global.stun.twilio.com:3478' }
+            ]
+        };
+
+        function forceImmediateRender() {
+            updateCameraAndRendererSize();
+            renderer.render(scene, camera);
+        }
+
+        function setOnlineConnectionUI(state) {
+            const pill = document.getElementById('online-status-pill');
+            const dot = document.getElementById('online-dot');
+            const label = document.getElementById('online-conn-label');
+            const navDot = document.getElementById('nav-online-dot');
+            const modalState = document.getElementById('online-connection-state');
+            const opponentStatus = document.getElementById('online-opponent-status');
+
+            if (state === 'hidden') {
+                pill.classList.add('hidden');
+                pill.classList.remove('flex');
+                navDot.classList.add('hidden');
+                return;
+            }
+
+            pill.classList.remove('hidden');
+            pill.classList.add('flex');
+            navDot.classList.remove('hidden');
+
+            if (state === 'connected') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] transition-colors duration-300';
+                navDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                label.textContent = 'Online';
+                label.className = 'text-[10px] sm:text-[11px] font-semibold text-emerald-300';
+                if (modalState) {
+                    modalState.textContent = 'Connected';
+                    modalState.className = 'text-[11px] text-emerald-300 font-medium';
+                }
+                if (opponentStatus) {
+                    opponentStatus.textContent = 'Opponent Connected';
+                    opponentStatus.className = 'text-emerald-300 font-semibold';
+                }
+            } else if (state === 'waiting') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#fbbf24]';
+                navDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                label.textContent = 'Waiting';
+                label.className = 'text-[10px] sm:text-[11px] font-semibold text-amber-300';
+                if (modalState) {
+                    modalState.textContent = 'Waiting for Peer';
+                    modalState.className = 'text-[11px] text-amber-300 font-medium';
+                }
+                if (opponentStatus) {
+                    opponentStatus.textContent = 'Awaiting opponent...';
+                    opponentStatus.className = 'text-amber-200';
+                }
+            } else if (state === 'reconnecting') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping';
+                navDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-ping';
+                label.textContent = 'Reconnecting...';
+                label.className = 'text-[10px] sm:text-[11px] font-semibold text-amber-300';
+                if (modalState) {
+                    modalState.textContent = 'Reconnecting...';
+                    modalState.className = 'text-[11px] text-amber-300 font-medium';
+                }
+                if (opponentStatus) {
+                    opponentStatus.textContent = 'Restoring link...';
+                    opponentStatus.className = 'text-amber-300';
+                }
+            } else if (state === 'disconnected') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]';
+                navDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                label.textContent = 'Disconnected';
+                label.className = 'text-[10px] sm:text-[11px] font-semibold text-rose-300';
+                if (modalState) {
+                    modalState.textContent = 'Disconnected';
+                    modalState.className = 'text-[11px] text-rose-400 font-medium';
+                }
+                if (opponentStatus) {
+                    opponentStatus.textContent = 'Connection Lost — Retrying...';
+                    opponentStatus.className = 'text-rose-300';
+                }
+            }
+        }
+
+        function sendPeerPayload(payload) {
+            if (!conn || !conn.open) return false;
+            try {
+                conn.send(payload);
+                return true;
+            } catch (err) {
+                console.warn('Failed to send peer payload:', err);
+                return false;
+            }
+        }
+
+        function clearHighlights() {
+            highlightMeshes.forEach(m => boardGroup.remove(m));
+            highlightMeshes.length = 0;
+        }
+
+        function showSquareHighlights(selectedAlg, moves) {
+            clearHighlights();
+
+            const selPos = squareToWorld(selectedAlg);
+            const selRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.42, 0.54, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+            );
+            selRing.rotation.x = -Math.PI / 2;
+            selRing.position.set(selPos.x, 0.115, selPos.z);
+            boardGroup.add(selRing);
+            highlightMeshes.push(selRing);
+
+            moves.forEach(m => {
+                const pos = squareToWorld(m.to);
+                const isCapture = m.flags.includes('c') || m.flags.includes('e');
+                const geo = isCapture ? new THREE.RingGeometry(0.40, 0.55, 24) : new THREE.CircleGeometry(0.22, 20);
+                const mat = new THREE.MeshBasicMaterial({
+                    color: isCapture ? 0xef4444 : 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.85,
+                    side: THREE.DoubleSide
+                });
+                const marker = new THREE.Mesh(geo, mat);
+                marker.rotation.x = -Math.PI / 2;
+                marker.position.set(pos.x, 0.115, pos.z);
+                boardGroup.add(marker);
+                highlightMeshes.push(marker);
+            });
+        }
+
+        function spawnShatterExplosion(worldPos, color) {
+            const isWhite = color === 'w';
+            const mainMat = isWhite ? marblePieceMat : obsidianPieceMat;
+            const accentMat = isWhite ? goldAccentMat : amethystAccentMat;
+
+            for (let i = 0; i < 34; i++) {
+                const size = 0.08 + Math.random() * 0.16;
+                const geo = i % 3 === 0 ? new THREE.OctahedronGeometry(size, 0) : new THREE.TetrahedronGeometry(size, 0);
+                const shard = new THREE.Mesh(geo, i % 5 === 0 ? accentMat : mainMat);
+
+                shard.position.set(
+                    worldPos.x + (Math.random() - 0.5) * 0.4,
+                    worldPos.y + 0.35 + Math.random() * 0.8,
+                    worldPos.z + (Math.random() - 0.5) * 0.4
+                );
+                shard.castShadow = true;
+
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1.6 + Math.random() * 3.8;
+                shard.userData = {
+                    vel: new THREE.Vector3(Math.cos(angle) * speed, 2.5 + Math.random() * 4.2, Math.sin(angle) * speed),
+                    rotVel: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12),
+                    life: 1.0
+                };
+
+                scene.add(shard);
+                activeShards.push(shard);
+            }
+
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.15, 0.32, 32),
+                new THREE.MeshBasicMaterial({ color: isWhite ? 0xf59e0b : 0xa855f7, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(worldPos.x, 0.12, worldPos.z);
+            scene.add(ring);
+            activeShockwaves.push({ mesh: ring, scale: 1, opacity: 0.95 });
+        }
+
+        function syncBoardPieces() {
+            Object.values(pieceMeshes).forEach(mesh => boardGroup.remove(mesh));
+            for (const key in pieceMeshes) delete pieceMeshes[key];
+
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const boardState = chess.board();
+
+            for (let r = 0; r < 8; r++) {
+                for (let f = 0; f < 8; f++) {
+                    const piece = boardState[r][f];
+                    if (piece) {
+                        const alg = `${files[f]}${8 - r}`;
+                        const mesh = createChessPieceMesh(piece.type, piece.color);
+                        const pos = squareToWorld(alg);
+                        mesh.position.set(pos.x, 0.1, pos.z);
+                        boardGroup.add(mesh);
+                        pieceMeshes[alg] = mesh;
+                    }
+                }
+            }
+            updateHUD();
+            forceImmediateRender();
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('battle-toast');
+            toast.textContent = message;
+            toast.style.opacity = '1';
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 2600);
+        }
+
+        function updateHUD() {
+            const turn = chess.turn();
+            const swatch = document.getElementById('turn-swatch');
+            const turnText = document.getElementById('turn-text');
+            const checkBadge = document.getElementById('check-badge');
+
+            if (turn === 'w') {
+                swatch.className = 'w-3.5 h-3.5 rounded-full bg-stone-100 border border-amber-400 shadow-sm';
+                turnText.textContent = "Marble's Turn";
+            } else {
+                swatch.className = 'w-3.5 h-3.5 rounded-full bg-purple-950 border border-purple-400 shadow-sm';
+                turnText.textContent = "Obsidian's Turn";
+            }
+
+            if (chess.in_check()) {
+                checkBadge.classList.remove('hidden');
+            } else {
+                checkBadge.classList.add('hidden');
+            }
+
+            const history = chess.history({ verbose: true });
+            let shatteredBlack = 0;
+            let shatteredWhite = 0;
+            history.forEach(m => {
+                if (m.captured) {
+                    if (m.color === 'w') shatteredBlack++;
+                    else shatteredWhite++;
+                }
+            });
+            document.getElementById('captured-by-white').textContent = shatteredBlack;
+            document.getElementById('captured-by-black').textContent = shatteredWhite;
+
+            if (chess.game_over()) {
+                const card = document.getElementById('gameover-card');
+                const title = document.getElementById('gameover-title');
+                const sub = document.getElementById('gameover-subtitle');
+
+                modalBackdropEl.classList.remove('hidden');
+                modalBackdropEl.classList.add('flex');
+                card.classList.remove('hidden');
+
+                if (chess.in_checkmate()) {
+                    title.textContent = 'Checkmate!';
+                    sub.textContent = turn === 'w' ? 'Volcanic Obsidian conquers the Cathedral!' : 'Polished Marble triumphs in the Sanctuary!';
+                } else {
+                    title.textContent = 'Stalemate / Draw';
+                    sub.textContent = 'An eternal truce settles over the Cathedral.';
+                }
+            }
+        }
+
+        function completeActiveMoveNow() {
+            if (!activeMoveAnim) return;
+            const cb = activeMoveAnim.onComplete;
+            activeMoveAnim = null;
+            cb();
+        }
+
+        function executeMoveWithAnimation(moveObj, broadcastOnline = true, expectedFenAfter = null) {
+            if (activeMoveAnim) {
+                completeActiveMoveNow();
+            }
+
+            const legalMoves = chess.moves({ verbose: true });
+            const matchedLegal = legalMoves.find(
+                m => m.from === moveObj.from && m.to === moveObj.to && (!moveObj.promotion || m.promotion === moveObj.promotion)
+            ) || legalMoves.find(m => m.from === moveObj.from && m.to === moveObj.to);
+
+            if (!matchedLegal) {
+                if (!broadcastOnline && expectedFenAfter) {
+                    chess.load(expectedFenAfter);
+                    isAnimating = false;
+                    clearHighlights();
+                    syncBoardPieces();
+                }
+                return;
+            }
+
+            isAnimating = true;
+            clearHighlights();
+            selectedSquare = null;
+            legalMovesForSelected = [];
+
+            const fromAlg = matchedLegal.from;
+            const toAlg = matchedLegal.to;
+            const movingMesh = pieceMeshes[fromAlg];
+
+            const previewChess = new Chess(chess.fen());
+            previewChess.move({
+                from: matchedLegal.from,
+                to: matchedLegal.to,
+                promotion: moveObj.promotion || matchedLegal.promotion || 'q'
+            });
+            const nextFen = previewChess.fen();
+
+            if (broadcastOnline && gameMode === 'online') {
+                localMoveSeq++;
+                sendPeerPayload({
+                    type: 'MOVE',
+                    seq: localMoveSeq,
+                    move: {
+                        from: matchedLegal.from,
+                        to: matchedLegal.to,
+                        promotion: moveObj.promotion || matchedLegal.promotion || 'q'
+                    },
+                    fen: nextFen
+                });
+            }
+
+            if (!movingMesh || document.hidden) {
+                const res = chess.move({
+                    from: matchedLegal.from,
+                    to: matchedLegal.to,
+                    promotion: moveObj.promotion || matchedLegal.promotion || 'q'
+                });
+                if (expectedFenAfter && chess.fen() !== expectedFenAfter) {
+                    chess.load(expectedFenAfter);
+                }
+                isAnimating = false;
+                syncBoardPieces();
+                if (res && res.captured) sfx.playShatter();
+                else sfx.playMove();
+                return;
+            }
+
+            const isCapture = matchedLegal.flags.includes('c') || matchedLegal.flags.includes('e');
+            const captureSquare = matchedLegal.flags.includes('e') ? `${toAlg[0]}${fromAlg[1]}` : toAlg;
+            const victimMesh = isCapture ? pieceMeshes[captureSquare] : null;
+
+            const startPos = movingMesh.position.clone();
+            const endPos = squareToWorld(toAlg);
+            const isKnight = movingMesh.userData.type === 'n';
+
+            activeMoveAnim = {
+                mesh: movingMesh,
+                victimMesh,
+                captureSquare,
+                startPos,
+                endPos,
+                isKnight,
+                isCapture,
+                shattered: false,
+                progress: 0,
+                duration: isCapture ? 0.72 : 0.48,
+                onComplete: () => {
+                    const result = chess.move({
+                        from: matchedLegal.from,
+                        to: matchedLegal.to,
+                        promotion: moveObj.promotion || matchedLegal.promotion || 'q'
+                    });
+
+                    if (expectedFenAfter && chess.fen() !== expectedFenAfter) {
+                        chess.load(expectedFenAfter);
+                    }
+
+                    syncBoardPieces();
+                    isAnimating = false;
+
+                    if (chess.in_check()) {
+                        sfx.playCheck();
+                        showToast('Royal Sovereign is in CHECK!');
+                    } else if (result && result.captured) {
+                        showToast(`${result.color === 'w' ? 'Marble' : 'Obsidian'} shattered ${result.captured.toUpperCase()}!`);
+                    }
+
+                    if (!chess.game_over() && gameMode === 'ai' && chess.turn() === 'b') {
+                        setTimeout(triggerWizardAI, 420);
+                    }
+                }
+            };
+
+            if (isCapture) {
+                sfx.playAttackStrike();
+            } else {
+                sfx.playMove();
+            }
+
+            forceImmediateRender();
+        }
+
+        const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+        const PAWN_PST = [
+            [ 0,  0,  0,  0,  0,  0,  0,  0],
+            [50, 50, 50, 50, 50, 50, 50, 50],
+            [10, 10, 20, 30, 30, 20, 10, 10],
+            [ 5,  5, 10, 25, 25, 10,  5,  5],
+            [ 0,  0,  0, 20, 20,  0,  0,  0],
+            [ 5, -5,-10,  0,  0,-10, -5,  5],
+            [ 5, 10, 10,-20,-20, 10, 10,  5],
+            [ 0,  0,  0,  0,  0,  0,  0,  0]
+        ];
+
+        const KNIGHT_PST = [
+            [-50,-40,-30,-30,-30,-30,-40,-50],
+            [-40,-20,  0,  0,  0,  0,-20,-40],
+            [-30,  0, 10, 15, 15, 10,  0,-30],
+            [-30,  5, 15, 20, 20, 15,  5,-30],
+            [-30,  0, 15, 20, 20, 15,  0,-30],
+            [-30,  5, 10, 15, 15, 10,  5,-30],
+            [-40,-20,  0,  5,  5,  0,-20,-40],
+            [-50,-40,-30,-30,-30,-30,-40,-50]
+        ];
+
+        function evaluateBoard(level = aiDifficulty) {
+            if (chess.in_checkmate()) {
+                return chess.turn() === 'b' ? -99999 : 99999;
+            }
+            if (chess.in_draw() || chess.in_stalemate()) return 0;
+
+            const board = chess.board();
+            let score = 0;
+
+            for (let r = 0; r < 8; r++) {
+                for (let f = 0; f < 8; f++) {
+                    const p = board[r][f];
+                    if (!p) continue;
+
+                    let val = PIECE_VALUES[p.type];
+                    const pstRow = p.color === 'w' ? r : 7 - r;
+
+                    if (level === 'easy') {
+                        val += (3.5 - Math.abs(3.5 - f)) * 3;
+                    } else {
+                        val += (3.5 - Math.abs(3.5 - f)) * 6 + (3.5 - Math.abs(3.5 - r)) * 6;
+                        if (p.type === 'p') val += PAWN_PST[pstRow][f];
+                        if (p.type === 'n') val += KNIGHT_PST[pstRow][f];
+                        if (level === 'hard' && (p.type === 'b' || p.type === 'q') && (r >= 2 && r <= 5 && f >= 2 && f <= 5)) {
+                            val += 18;
+                        }
+                    }
+
+                    score += p.color === 'b' ? val : -val;
+                }
+            }
+            return score;
+        }
+
+        function orderMoves(moves) {
+            return moves.sort((a, b) => {
+                const scoreA = (a.captured ? PIECE_VALUES[a.captured] * 10 - PIECE_VALUES[a.piece] : 0) + (a.promotion ? 800 : 0);
+                const scoreB = (b.captured ? PIECE_VALUES[b.captured] * 10 - PIECE_VALUES[b.piece] : 0) + (b.promotion ? 800 : 0);
+                return scoreB - scoreA;
+            });
+        }
+
+        function chooseBestMove(level = aiDifficulty) {
+            let moves = chess.moves({ verbose: true });
+            if (moves.length === 0) return null;
+
+            if (level === 'easy' && Math.random() < 0.35) {
+                return moves[Math.floor(Math.random() * moves.length)];
+            }
+
+            const depth = level === 'easy' ? 1 : (level === 'medium' ? 2 : 3);
+            const jitter = level === 'easy' ? 35 : (level === 'medium' ? 10 : 2);
+
+            moves = orderMoves(moves);
+
+            let bestMove = moves[0];
+            let bestScore = -Infinity;
+
+            for (const m of moves) {
+                chess.move(m);
+                let score = -negamax(depth - 1, -Infinity, Infinity, -1, level);
+                score += (Math.random() - 0.5) * jitter;
+                chess.undo();
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = m;
+                }
+            }
+            return bestMove;
+        }
+
+        function negamax(depth, alpha, beta, colorMultiplier, level) {
+            if (depth === 0 || chess.game_over()) {
+                return colorMultiplier * evaluateBoard(level);
+            }
+            const moves = orderMoves(chess.moves({ verbose: true }));
+            let maxVal = -Infinity;
+            for (const m of moves) {
+                chess.move(m);
+                const val = -negamax(depth - 1, -beta, -alpha, -colorMultiplier, level);
+                chess.undo();
+                if (val > maxVal) maxVal = val;
+                if (val > alpha) alpha = val;
+                if (alpha >= beta) break;
+            }
+            return maxVal;
+        }
+
+        function triggerWizardAI() {
+            if (chess.game_over() || isAnimating) return;
+            const aiMove = chooseBestMove(aiDifficulty);
+            if (aiMove) {
+                executeMoveWithAnimation(aiMove, false);
+            }
+        }
+
+        const CAMERA_PRESETS = [
+            { name: 'Sanctuary View', theta: 0, phi: 0.92, radius: 15.2 },
+            { name: 'Obsidian View', theta: Math.PI, phi: 0.92, radius: 15.2 },
+            { name: 'High Vault', theta: 0, phi: 0.35, radius: 16.5 },
+            { name: 'Nave Side', theta: Math.PI / 2, phi: 0.85, radius: 15.5 }
+        ];
+        let currentPresetIdx = 0;
+        let camTheta = CAMERA_PRESETS[0].theta;
+        let camPhi = CAMERA_PRESETS[0].phi;
+        let camRadius = CAMERA_PRESETS[0].radius;
+        let targetTheta = camTheta;
+        let targetPhi = camPhi;
+        let targetRadius = camRadius;
+
+        function getViewportSize() {
+            const width = container.clientWidth || window.innerWidth;
+            const height = container.clientHeight || window.innerHeight;
+            return { width, height };
+        }
+
+        function updateCameraAndRendererSize() {
+            const { width, height } = getViewportSize();
+            if (!width || !height) return;
+
+            const aspect = width / height;
+            camera.aspect = aspect;
+
+            if (aspect < 1.0) {
+                const portraitFactor = Math.min(1.65, 1 / Math.max(aspect, 0.45));
+                camera.fov = Math.min(68, 42 * Math.pow(portraitFactor, 0.65));
+            } else {
+                camera.fov = 42;
+            }
+
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height, false);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        }
+
+        const activePointers = new Map();
+        let isDraggingOrbit = false;
+        let pointerMoved = false;
+        let downX = 0;
+        let downY = 0;
+        let lastDragX = 0;
+        let lastDragY = 0;
+        let initialPinchDistance = null;
+        let initialPinchRadius = targetRadius;
+
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+
+        function getPinchDistance() {
+            const pts = Array.from(activePointers.values());
+            if (pts.length < 2) return 0;
+            return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            sfx.init();
+            renderer.domElement.setPointerCapture(e.pointerId);
+            activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (activePointers.size === 1) {
+                isDraggingOrbit = true;
+                pointerMoved = false;
+                downX = e.clientX;
+                downY = e.clientY;
+                lastDragX = e.clientX;
+                lastDragY = e.clientY;
+            } else if (activePointers.size === 2) {
+                pointerMoved = true;
+                initialPinchDistance = getPinchDistance();
+                initialPinchRadius = targetRadius;
+            }
+        });
+
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            if (!activePointers.has(e.pointerId)) return;
+            activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+            if (activePointers.size === 2 && initialPinchDistance > 0) {
+                const currentDist = getPinchDistance();
+                const scale = initialPinchDistance / Math.max(20, currentDist);
+                targetRadius = Math.max(9.5, Math.min(26, initialPinchRadius * scale));
+                pointerMoved = true;
+                return;
+            }
+
+            if (activePointers.size === 1 && isDraggingOrbit) {
+                const totalDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+                const dragThreshold = e.pointerType === 'touch' ? 12 : 6;
+
+                if (totalDist > dragThreshold) {
+                    pointerMoved = true;
+                }
+
+                if (pointerMoved) {
+                    const dx = e.clientX - lastDragX;
+                    const dy = e.clientY - lastDragY;
+                    const sensitivity = e.pointerType === 'touch' ? 0.0085 : 0.007;
+                    targetTheta -= dx * sensitivity;
+                    targetPhi = Math.max(0.25, Math.min(1.38, targetPhi - dy * (sensitivity * 0.85)));
+                    lastDragX = e.clientX;
+                    lastDragY = e.clientY;
+                }
+            }
+        });
+
+        function handlePointerUpOrCancel(e) {
+            const wasSinglePointer = activePointers.size === 1;
+            activePointers.delete(e.pointerId);
+
+            if (activePointers.size < 2) {
+                initialPinchDistance = null;
+            }
+
+            if (wasSinglePointer && isDraggingOrbit) {
+                isDraggingOrbit = false;
+                if (!pointerMoved && e.type === 'pointerup') {
+                    handleBoardClick(e.clientX, e.clientY);
+                }
+            }
+        }
+
+        renderer.domElement.addEventListener('pointerup', handlePointerUpOrCancel);
+        renderer.domElement.addEventListener('pointercancel', handlePointerUpOrCancel);
+
+        renderer.domElement.addEventListener('wheel', (e) => {
+            targetRadius = Math.max(9.5, Math.min(26, targetRadius + e.deltaY * 0.01));
+        }, { passive: true });
+
+        function handleBoardClick(clientX, clientY) {
+            if (isAnimating || chess.game_over()) return;
+            if (gameMode === 'ai' && chess.turn() === 'b') return;
+            if (gameMode === 'online' && chess.turn() !== onlineRole) {
+                showToast("Wait for your opponent's command!");
+                return;
+            }
+
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(pointerNDC, camera);
+
+            const pieceObjects = Object.values(pieceMeshes);
+            const intersectsPieces = raycaster.intersectObjects(pieceObjects, true);
+            const intersectsSquares = raycaster.intersectObjects(squareMeshes, false);
+
+            let clickedAlg = null;
+
+            if (selectedSquare && intersectsSquares.length > 0) {
+                const sqAlg = intersectsSquares[0].object.userData.algebraic;
+                if (legalMovesForSelected.some(m => m.to === sqAlg)) {
+                    clickedAlg = sqAlg;
+                }
+            }
+
+            if (!clickedAlg && intersectsPieces.length > 0) {
+                let obj = intersectsPieces[0].object;
+                while (obj.parent && obj.parent !== boardGroup) {
+                    obj = obj.parent;
+                }
+                for (const [alg, mesh] of Object.entries(pieceMeshes)) {
+                    if (mesh === obj) {
+                        clickedAlg = alg;
+                        break;
+                    }
+                }
+            }
+
+            if (!clickedAlg && intersectsSquares.length > 0) {
+                clickedAlg = intersectsSquares[0].object.userData.algebraic;
+            }
+
+            if (!clickedAlg) {
+                selectedSquare = null;
+                clearHighlights();
+                return;
+            }
+
+            const matchingMove = legalMovesForSelected.find(m => m.to === clickedAlg);
+            if (selectedSquare && matchingMove) {
+                if (matchingMove.flags.includes('p')) {
+                    pendingPromotionMove = matchingMove;
+                    const promoCard = document.getElementById('promotion-card');
+                    modalBackdropEl.classList.remove('hidden');
+                    modalBackdropEl.classList.add('flex');
+                    promoCard.classList.remove('hidden');
+                } else {
+                    executeMoveWithAnimation(matchingMove);
+                }
+                return;
+            }
+
+            const pieceOnSquare = chess.get(clickedAlg);
+            if (pieceOnSquare && pieceOnSquare.color === chess.turn()) {
+                selectedSquare = clickedAlg;
+                legalMovesForSelected = chess.moves({ square: clickedAlg, verbose: true });
+                sfx.playSelect();
+                showSquareHighlights(clickedAlg, legalMovesForSelected);
+                const pieceNames = { p: 'Pawn', r: 'Rook', n: 'Knight', b: 'Bishop', q: 'Queen', k: 'King' };
+                showToast(`Selected ${pieceOnSquare.color === 'w' ? 'Marble' : 'Obsidian'} ${pieceNames[pieceOnSquare.type]} (${clickedAlg.toUpperCase()})`);
+            } else {
+                selectedSquare = null;
+                legalMovesForSelected = [];
+                clearHighlights();
+            }
+        }
+
+        document.querySelectorAll('.promo-choice').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!pendingPromotionMove) return;
+                const promoPiece = btn.getAttribute('data-promo');
+                modalBackdropEl.classList.add('hidden');
+                document.getElementById('promotion-card').classList.add('hidden');
+                executeMoveWithAnimation({
+                    from: pendingPromotionMove.from,
+                    to: pendingPromotionMove.to,
+                    promotion: promoPiece
+                });
+                pendingPromotionMove = null;
+            });
+        });
+
+        function setAIDifficulty(newDiff) {
+            aiDifficulty = newDiff;
+            const selectEl = document.getElementById('select-ai-difficulty');
+            if (selectEl) selectEl.value = newDiff;
+
+            document.querySelectorAll('.diff-preset-btn').forEach(btn => {
+                if (btn.getAttribute('data-diff') === newDiff) {
+                    btn.classList.add('md-btn-active');
+                } else {
+                    btn.classList.remove('md-btn-active');
+                }
+            });
+
+            const labels = {
+                easy: 'مستوى الذكاء الاصطناعي: سهل (Easy)',
+                medium: 'مستوى الذكاء الاصطناعي: متوسط (Medium)',
+                hard: 'مستوى الذكاء الاصطناعي: صعب (Hard)'
+            };
+            showToast(labels[newDiff] || labels.medium);
+        }
+
+        document.getElementById('select-ai-difficulty').addEventListener('change', (e) => {
+            setAIDifficulty(e.target.value);
+        });
+
+        document.querySelectorAll('.diff-preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setAIDifficulty(btn.getAttribute('data-diff'));
+            });
+        });
+
+        document.getElementById('btn-mode').addEventListener('click', () => {
+            if (gameMode === 'online') {
+                showToast('Leave Online Nexus first to switch local mode');
+                return;
+            }
+            gameMode = gameMode === 'ai' ? 'pass' : 'ai';
+            document.getElementById('mode-icon').textContent = gameMode === 'ai' ? 'smart_toy' : 'group';
+            document.getElementById('mode-label').textContent = gameMode === 'ai' ? 'vs AI' : '2P Local';
+            const diffWrapper = document.getElementById('ai-difficulty-wrapper');
+            if (diffWrapper) {
+                diffWrapper.style.display = gameMode === 'ai' ? 'flex' : 'none';
+            }
+            showToast(gameMode === 'ai' ? 'Mode: vs Cathedral Wizard AI' : 'Mode: 2-Player Pass & Play');
+            if (gameMode === 'ai' && chess.turn() === 'b' && !chess.game_over()) {
+                setTimeout(triggerWizardAI, 350);
+            }
+        });
+
+        document.getElementById('btn-camera').addEventListener('click', () => {
+            currentPresetIdx = (currentPresetIdx + 1) % CAMERA_PRESETS.length;
+            const p = CAMERA_PRESETS[currentPresetIdx];
+            targetTheta = p.theta;
+            targetPhi = p.phi;
+            targetRadius = p.radius;
+            document.getElementById('camera-label').textContent = p.name;
+            showToast(`Camera: ${p.name}`);
+        });
+
+        document.getElementById('btn-hint').addEventListener('click', () => {
+            if (chess.game_over() || isAnimating) return;
+            const suggestion = chooseBestMove('hard');
+            if (suggestion) {
+                selectedSquare = suggestion.from;
+                legalMovesForSelected = [suggestion];
+                showSquareHighlights(suggestion.from, [suggestion]);
+                showToast(`Oracle suggests: ${suggestion.from.toUpperCase()} → ${suggestion.to.toUpperCase()}`);
+            }
+        });
+
+        document.getElementById('btn-undo').addEventListener('click', () => {
+            if (isAnimating || gameMode === 'online') return;
+            if (gameMode === 'ai') {
+                chess.undo();
+                chess.undo();
+            } else {
+                chess.undo();
+            }
+            clearHighlights();
+            syncBoardPieces();
+            showToast('Temporal reversal complete');
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            sfx.init();
+            sfx.enabled = !sfx.enabled;
+            document.getElementById('sound-icon').textContent = sfx.enabled ? 'volume_up' : 'volume_off';
+            showToast(sfx.enabled ? 'Cathedral Acoustics Enabled' : 'Acoustics Muted');
+        });
+
+        function resetMatch(broadcast = true) {
+            if (activeMoveAnim) {
+                activeMoveAnim = null;
+                isAnimating = false;
+            }
+            chess.reset();
+            selectedSquare = null;
+            legalMovesForSelected = [];
+            clearHighlights();
+            modalBackdropEl.classList.add('hidden');
+            document.getElementById('gameover-card').classList.add('hidden');
+            document.getElementById('newmatch-card').classList.add('hidden');
+            syncBoardPieces();
+            showToast('A new 32-piece Wizard Chess match begins!');
+            if (broadcast && gameMode === 'online') {
+                localMoveSeq++;
+                sendPeerPayload({ type: 'RESET', seq: localMoveSeq, fen: chess.fen() });
+            }
+        }
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            if (gameMode === 'ai') {
+                const newMatchCard = document.getElementById('newmatch-card');
+                modalBackdropEl.classList.remove('hidden');
+                modalBackdropEl.classList.add('flex');
+                newMatchCard.classList.remove('hidden');
+            } else {
+                resetMatch(true);
+            }
+        });
+
+        document.getElementById('btn-cancel-newmatch').addEventListener('click', () => {
+            modalBackdropEl.classList.add('hidden');
+            document.getElementById('newmatch-card').classList.add('hidden');
+        });
+
+        document.getElementById('btn-confirm-newmatch').addEventListener('click', () => {
+            resetMatch(true);
+        });
+
+        document.getElementById('btn-modal-restart').addEventListener('click', () => resetMatch(true));
+
+        const onlineModal = document.getElementById('online-card');
+
+        document.getElementById('btn-online').addEventListener('click', () => {
+            modalBackdropEl.classList.remove('hidden');
+            modalBackdropEl.classList.add('flex');
+            onlineModal.classList.remove('hidden');
+            document.getElementById('newmatch-card').classList.add('hidden');
+        });
+
+        document.getElementById('btn-close-online').addEventListener('click', () => {
+            modalBackdropEl.classList.add('hidden');
+            onlineModal.classList.add('hidden');
+        });
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+            return code;
+        }
+
+        function startConnectionHeartbeat() {
+            stopConnectionHeartbeat();
+            lastPongTimestamp = Date.now();
+            heartbeatInterval = setInterval(() => {
+                if (!conn || !conn.open) {
+                    if (currentRoomCode && !isIntentionalDisconnect) {
+                        setOnlineConnectionUI('disconnected');
+                        scheduleAutoReconnect();
+                    }
+                    return;
+                }
+
+                sendPeerPayload({ type: 'PING', fen: chess.fen(), turn: chess.turn() });
+
+                if (Date.now() - lastPongTimestamp > 8500 && !isIntentionalDisconnect) {
+                    setOnlineConnectionUI('reconnecting');
+                    scheduleAutoReconnect();
+                }
+            }, 2500);
+        }
+
+        function stopConnectionHeartbeat() {
+            if (heartbeatInterval) {
+                clearInterval(heartbeatInterval);
+                heartbeatInterval = null;
+            }
+        }
+
+        function scheduleAutoReconnect() {
+            if (isIntentionalDisconnect || !currentRoomCode) return;
+            if (reconnectTimer) return;
+
+            setOnlineConnectionUI('reconnecting');
+
+            reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
+                if (isIntentionalDisconnect || !currentRoomCode) return;
+
+                if (peer && peer.disconnected && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (e) {}
+                }
+
+                if (onlineRole === 'b' && peer && !peer.destroyed) {
+                    if (!conn || !conn.open) {
+                        try {
+                            const newConn = peer.connect(`WIZCHESS-${currentRoomCode}`, { reliable: true, serialization: 'json' });
+                            setupPeerConnection(newConn, true);
+                        } catch (e) {}
+                    }
+                }
+
+                if (!conn || !conn.open) {
+                    scheduleAutoReconnect();
+                }
+            }, 2200);
+        }
+
+        function handleIncomingPeerData(rawData) {
+            let data = rawData;
+            if (typeof rawData === 'string') {
+                try { data = JSON.parse(rawData); } catch (e) { return; }
+            }
+            if (!data || !data.type) return;
+
+            lastPongTimestamp = Date.now();
+            setOnlineConnectionUI('connected');
+
+            if (data.type === 'PING') {
+                sendPeerPayload({ type: 'PONG', fen: chess.fen() });
+                if (!isAnimating && data.fen && data.fen !== chess.fen()) {
+                    const localFenParts = chess.fen().split(' ');
+                    const remoteFenParts = data.fen.split(' ');
+                    const localFullMove = parseInt(localFenParts[5] || '1', 10);
+                    const remoteFullMove = parseInt(remoteFenParts[5] || '1', 10);
+                    if (remoteFullMove > localFullMove || (remoteFullMove === localFullMove && remoteFenParts[1] !== localFenParts[1])) {
+                        chess.load(data.fen);
+                        syncBoardPieces();
+                    }
+                }
+                return;
+            }
+
+            if (data.type === 'PONG') return;
+
+            if (data.type === 'SYNC_REQUEST') {
+                sendPeerPayload({ type: 'SYNC_STATE', fen: chess.fen(), seq: localMoveSeq });
+                return;
+            }
+
+            if (data.type === 'SYNC_STATE' && data.fen) {
+                if (data.fen !== chess.fen()) {
+                    if (activeMoveAnim) {
+                        activeMoveAnim = null;
+                        isAnimating = false;
+                    }
+                    chess.load(data.fen);
+                    clearHighlights();
+                    syncBoardPieces();
+                    showToast('Sanctuary Board synchronized');
+                }
+                return;
+            }
+
+            if (data.type === 'MOVE' && data.move) {
+                if (data.seq && data.seq <= lastProcessedMoveSeq) {
+                    if (!isAnimating && data.fen && chess.fen() !== data.fen) {
+                        chess.load(data.fen);
+                        syncBoardPieces();
+                    }
+                    return;
+                }
+                if (data.seq) lastProcessedMoveSeq = data.seq;
+
+                executeMoveWithAnimation(data.move, false, data.fen || null);
+                sendPeerPayload({ type: 'MOVE_ACK', seq: data.seq, fen: chess.fen() });
+                return;
+            }
+
+            if (data.type === 'RESET') {
+                lastProcessedMoveSeq = data.seq || 0;
+                resetMatch(false);
+                return;
+            }
+        }
+
+        function setupPeerConnection(connection, isReconnecting = false) {
+            if (conn && conn !== connection) {
+                try { conn.close(); } catch (e) {}
+            }
+            conn = connection;
+
+            conn.on('open', () => {
+                if (reconnectTimer) {
+                    clearTimeout(reconnectTimer);
+                    reconnectTimer = null;
+                }
+                gameMode = 'online';
+                lastPongTimestamp = Date.now();
+
+                document.getElementById('online-room-badge').textContent = currentRoomCode;
+                document.getElementById('online-role-badge').textContent = onlineRole === 'w' ? '(Marble)' : '(Obsidian)';
+                setOnlineConnectionUI('connected');
+                startConnectionHeartbeat();
+
+                if (isReconnecting || chess.history().length > 0) {
+                    if (onlineRole === 'w') {
+                        sendPeerPayload({ type: 'SYNC_STATE', fen: chess.fen(), seq: localMoveSeq });
+                    } else {
+                        sendPeerPayload({ type: 'SYNC_REQUEST' });
+                    }
+                    showToast('Sanctuary Link restored!');
+                    forceImmediateRender();
+                } else {
+                    lastProcessedMoveSeq = 0;
+                    localMoveSeq = 0;
+                    resetMatch(false);
+                    showToast(`Sanctuary Link established! You play as ${onlineRole === 'w' ? 'Marble' : 'Obsidian'}`);
+                }
+            });
+
+            conn.on('data', handleIncomingPeerData);
+
+            conn.on('close', () => {
+                if (isIntentionalDisconnect) return;
+                setOnlineConnectionUI('disconnected');
+                showToast('Connection interrupted — attempting auto-reconnect...');
+                scheduleAutoReconnect();
+            });
+
+            conn.on('error', (err) => {
+                console.warn('Peer data connection error:', err);
+                if (!isIntentionalDisconnect) {
+                    setOnlineConnectionUI('reconnecting');
+                    scheduleAutoReconnect();
+                }
+            });
+        }
+
+        function attachPeerLifecycleEvents(peerInstance) {
+            peerInstance.on('disconnected', () => {
+                if (isIntentionalDisconnect) return;
+                setOnlineConnectionUI('reconnecting');
+                try { peerInstance.reconnect(); } catch (e) {}
+                scheduleAutoReconnect();
+            });
+
+            peerInstance.on('error', (err) => {
+                console.warn('PeerJS error:', err.type || err);
+                if (err.type === 'peer-unavailable') {
+                    showToast('Room code not found or Host is offline');
+                    setOnlineConnectionUI('disconnected');
+                } else if (!isIntentionalDisconnect && currentRoomCode) {
+                    setOnlineConnectionUI('reconnecting');
+                    scheduleAutoReconnect();
+                }
+            });
+        }
+
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            isIntentionalDisconnect = false;
+            currentRoomCode = generateRoomCode();
+            onlineRole = 'w';
+            if (peer) peer.destroy();
+
+            peer = new Peer(`WIZCHESS-${currentRoomCode}`, { config: PEER_ICE_CONFIG });
+            attachPeerLifecycleEvents(peer);
+
+            peer.on('open', () => {
+                document.getElementById('online-setup-controls').classList.add('hidden');
+                document.getElementById('online-active-box').classList.remove('hidden');
+                document.getElementById('btn-leave-room').classList.remove('hidden');
+                document.getElementById('online-code-display').textContent = currentRoomCode;
+                document.getElementById('online-my-house').textContent = 'Marble (White)';
+                document.getElementById('online-room-badge').textContent = currentRoomCode;
+                document.getElementById('online-role-badge').textContent = '(Marble)';
+                setOnlineConnectionUI('waiting');
+                targetTheta = CAMERA_PRESETS[0].theta;
+            });
+
+            peer.on('connection', (incomingConn) => {
+                const isReconnect = conn !== null || chess.history().length > 0;
+                setupPeerConnection(incomingConn, isReconnect);
+            });
+        });
+
+        document.getElementById('btn-join-room').addEventListener('click', () => {
+            const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+            if (code.length !== 6) {
+                showToast('Please enter a valid 6-rune room code');
+                return;
+            }
+            isIntentionalDisconnect = false;
+            currentRoomCode = code;
+            onlineRole = 'b';
+            if (peer) peer.destroy();
+
+            peer = new Peer(undefined, { config: PEER_ICE_CONFIG });
+            attachPeerLifecycleEvents(peer);
+
+            peer.on('open', () => {
+                document.getElementById('online-setup-controls').classList.add('hidden');
+                document.getElementById('online-active-box').classList.remove('hidden');
+                document.getElementById('btn-leave-room').classList.remove('hidden');
+                document.getElementById('online-code-display').textContent = currentRoomCode;
+                document.getElementById('online-my-house').textContent = 'Obsidian (Black)';
+                document.getElementById('online-room-badge').textContent = currentRoomCode;
+                document.getElementById('online-role-badge').textContent = '(Obsidian)';
+                setOnlineConnectionUI('reconnecting');
+
+                const outgoing = peer.connect(`WIZCHESS-${code}`, { reliable: true, serialization: 'json' });
+                setupPeerConnection(outgoing, false);
+                targetTheta = CAMERA_PRESETS[1].theta;
+            });
+        });
+
+        function leaveOnlineRoom() {
+            isIntentionalDisconnect = true;
+            stopConnectionHeartbeat();
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            if (conn) { try { conn.close(); } catch (e) {} }
+            if (peer) { try { peer.destroy(); } catch (e) {} }
+            conn = null;
+            peer = null;
+            currentRoomCode = null;
+            onlineRole = null;
+            gameMode = 'ai';
+            document.getElementById('online-setup-controls').classList.remove('hidden');
+            document.getElementById('online-active-box').classList.add('hidden');
+            document.getElementById('btn-leave-room').classList.add('hidden');
+            setOnlineConnectionUI('hidden');
+            showToast('Sanctuary Online Link severed');
+        }
+
+        document.getElementById('btn-leave-room').addEventListener('click', leaveOnlineRoom);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && gameMode === 'online' && currentRoomCode && !isIntentionalDisconnect) {
+                forceImmediateRender();
+                if (conn && conn.open) {
+                    sendPeerPayload({ type: 'SYNC_REQUEST' });
+                } else {
+                    scheduleAutoReconnect();
+                }
+            }
+        });
+
+        document.getElementById('btn-copy-code').addEventListener('click', () => {
+            if (!currentRoomCode) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = currentRoomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            document.getElementById('copy-code-text').textContent = 'Copied!';
+            setTimeout(() => {
+                document.getElementById('copy-code-text').textContent = 'Copy Code';
+            }, 1800);
+        });
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.getElapsedTime();
+
+            camTheta += (targetTheta - camTheta) * 0.08;
+            camPhi += (targetPhi - camPhi) * 0.08;
+            camRadius += (targetRadius - camRadius) * 0.08;
+
+            camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+            camera.position.y = camRadius * Math.cos(camPhi);
+            camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+            camera.lookAt(0, 0.4, 0);
+
+            torchLights.forEach(t => {
+                const flicker = Math.sin(elapsed * 7 + t.basePhase) * 0.12 + Math.cos(elapsed * 13 + t.basePhase) * 0.08;
+                t.light.intensity = 1.35 + flicker;
+                t.flame.scale.y = 1 + flicker * 0.35;
+            });
+
+            for (const [alg, mesh] of Object.entries(pieceMeshes)) {
+                if (activeMoveAnim && (activeMoveAnim.mesh === mesh || activeMoveAnim.victimMesh === mesh)) continue;
+                const phase = mesh.userData.phase;
+                if (alg === selectedSquare) {
+                    mesh.position.y = 0.34 + Math.sin(elapsed * 4.5) * 0.06;
+                    mesh.rotation.y += dt * 1.2;
+                } else {
+                    mesh.position.y = 0.1 + Math.sin(elapsed * 2.2 + phase) * 0.015;
+                    mesh.rotation.y = Math.sin(elapsed * 0.8 + phase) * 0.04;
+                }
+            }
+
+            if (activeMoveAnim) {
+                activeMoveAnim.progress += dt / activeMoveAnim.duration;
+                const t = Math.min(activeMoveAnim.progress, 1);
+                const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+                activeMoveAnim.mesh.position.lerpVectors(activeMoveAnim.startPos, activeMoveAnim.endPos, ease);
+
+                if (activeMoveAnim.isKnight) {
+                    activeMoveAnim.mesh.position.y = 0.1 + Math.sin(t * Math.PI) * 2.1;
+                    activeMoveAnim.mesh.rotation.x = Math.sin(t * Math.PI) * 0.35;
+                } else if (activeMoveAnim.isCapture) {
+                    activeMoveAnim.mesh.position.y = 0.1 + Math.sin(t * Math.PI) * 0.85;
+                    activeMoveAnim.mesh.rotation.x = Math.sin(t * Math.PI * 2) * 0.42;
+
+                    if (t >= 0.68 && !activeMoveAnim.shattered && activeMoveAnim.victimMesh) {
+                        activeMoveAnim.shattered = true;
+                        sfx.playShatter();
+                        spawnShatterExplosion(
+                            activeMoveAnim.victimMesh.position,
+                            activeMoveAnim.victimMesh.userData.color
+                        );
+                        boardGroup.remove(activeMoveAnim.victimMesh);
+                    }
+                } else {
+                    activeMoveAnim.mesh.position.y = 0.1 + Math.sin(t * Math.PI) * 0.25;
+                }
+
+                if (t >= 1) {
+                    activeMoveAnim.mesh.rotation.set(0, 0, 0);
+                    const doneCb = activeMoveAnim.onComplete;
+                    activeMoveAnim = null;
+                    doneCb();
+                }
+            }
+
+            for (let i = activeShards.length - 1; i >= 0; i--) {
+                const s = activeShards[i];
+                s.userData.vel.y -= 12.5 * dt;
+                s.position.addScaledVector(s.userData.vel, dt);
+                s.rotation.x += s.userData.rotVel.x * dt;
+                s.rotation.y += s.userData.rotVel.y * dt;
+                s.rotation.z += s.userData.rotVel.z * dt;
+
+                if (s.position.y < 0.14) {
+                    s.position.y = 0.14;
+                    s.userData.vel.y *= -0.45;
+                    s.userData.vel.x *= 0.72;
+                    s.userData.vel.z *= 0.72;
+                }
+
+                s.userData.life -= dt * 0.55;
+                s.scale.setScalar(Math.max(0.01, s.userData.life));
+                if (s.userData.life <= 0) {
+                    scene.remove(s);
+                    activeShards.splice(i, 1);
+                }
+            }
+
+            for (let i = activeShockwaves.length - 1; i >= 0; i--) {
+                const sw = activeShockwaves[i];
+                sw.scale += dt * 6.5;
+                sw.opacity -= dt * 1.4;
+                sw.mesh.scale.setScalar(sw.scale);
+                sw.mesh.material.opacity = Math.max(0, sw.opacity);
+                if (sw.opacity <= 0) {
+                    scene.remove(sw.mesh);
+                    activeShockwaves.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', updateCameraAndRendererSize);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(updateCameraAndRendererSize, 120);
+        });
+
+        window.onload = function () {
+            updateCameraAndRendererSize();
+            syncBoardPieces();
+            animate();
+        };
+    </script>
+</body>
+</html>
