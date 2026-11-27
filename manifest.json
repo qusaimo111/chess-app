@@ -1,0 +1,19 @@
+{
+    "name": "3D Wizard's Chess — Gothic Cathedral",
+    "short_name": "Wizard's Chess",
+    "description": "Playable 3D Wizard's Chess in a Gothic Cathedral with AI & Offline support.",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#09080d",
+    "theme_color": "#09080d",
+    "icons": [
+    {
+    "src": "icon.svg",
+    "sizes": "any",
+    "type": "image/svg+xml",
+    "purpose": "any maskable"
+    }
+    ]
+    }
